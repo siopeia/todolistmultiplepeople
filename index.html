@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>任务 + 知识点管理</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --color-primary: #4F46E5;
+      --color-country: #3B82F6;
+      --color-product: #10B981;
+      --color-cat1: #F59E0B;
+      --color-cat2: #8B5CF6;
+      --color-bg: #F9FAFB;
+      --color-card: #FFFFFF;
+      --color-text: #1F2937;
+      --color-text-light: #6B7280;
+      --color-border: #E5E7EB;
+      --color-danger: #EF4444;
+      --spacing-xs: 0.125rem;
+      --spacing-sm: 0.25rem;
+      --spacing-md: 0.5rem;
+      --spacing-lg: 0.75rem;
+      --spacing-xl: 1rem;
+      --radius-sm: 0.25rem;
+      --radius-md: 0.5rem;
+      --radius-lg: 0.75rem;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', sans-serif;
+      background: var(--color-bg);
+      color: var(--color-text);
+      line-height: 1.4;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: var(--spacing-md);
+    }
+
+    .header {
+      background: var(--color-card);
+      padding: var(--spacing-lg);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      margin-bottom: var(--spacing-md);
+    }
+
+    .header h1 {
+      font-size: 1.5rem;
+      margin-bottom: var(--spacing-md);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: var(--spacing-md);
+    }
+
+    .form {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-md);
+    }
+
+    .form-input {
+      padding: var(--spacing-sm) var(--spacing-md);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      font-size: 1rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    }
+
+    .form-textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .form-row {
+      display: flex;
+      gap: var(--spacing-sm);
+      align-items: flex-start;
+    }
+
+    .form-row .form-input {
+      flex: 1;
+    }
+
+    .form-button {
+      padding: var(--spacing-sm) var(--spacing-lg);
+      background: var(--color-primary);
+      color: white;
+      border: none;
+      border-radius: var(--radius-md);
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .form-button:hover {
+      background: #4338CA;
+    }
+
+    .form-button:active {
+      transform: translateY(1px);
+    }
+
+    .form-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .section {
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+      margin-bottom: var(--spacing-sm);
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    .toggle-button {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1.2rem;
+      padding: 0;
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-sm);
+    }
+
+    .task-card {
+      background: var(--color-card);
+      padding: var(--spacing-md);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-border);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+
+    .task-header {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--spacing-sm);
+    }
+
+    .task-date {
+      color: var(--color-text-light);
+      font-size: 0.75rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding-top: var(--spacing-xs);
+    }
+
+    .task-checkbox {
+      margin-top: var(--spacing-xs);
+      flex-shrink: 0;
+    }
+
+    .task-content {
+      flex: 1;
+    }
+
+    .task-title {
+      font-weight: 600;
+      margin-bottom: var(--spacing-xs);
+    }
+
+    .task-text {
+      color: var(--color-text-light);
+      margin-bottom: var(--spacing-xs);
+    }
+
+    .task-completed .task-title,
+    .task-completed .task-text {
+      color: var(--color-text-light);
+      text-decoration: line-through;
+    }
+
+    .task-actions {
+      display: flex;
+      gap: var(--spacing-sm);
+      flex-shrink: 0;
+    }
+
+    .top-icon {
+      margin-right: var(--spacing-xs);
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .top-icon:hover {
+      transform: scale(1.2);
+    }
+
+    .kp-icon {
+      margin-left: var(--spacing-xs);
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: transform 0.2s, color 0.2s;
+    }
+
+    .kp-icon:hover {
+      transform: scale(1.2);
+    }
+
+    .kp-icon.active {
+      color: var(--color-primary);
+    }
+
+    .kp-card {
+      cursor: pointer;
+    }
+
+    .kp-section {
+      background: #F3E8FF;
+      padding: var(--spacing-sm);
+      border-radius: var(--radius-md);
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .kp-content {
+      background: var(--color-card);
+      padding: var(--spacing-md);
+      border-radius: var(--radius-md);
+      line-height: 1.6;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal {
+      background: var(--color-card);
+      padding: var(--spacing-lg);
+      border-radius: var(--radius-lg);
+      max-width: 600px;
+      width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+      position: relative;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: var(--spacing-md);
+    }
+
+    .modal-back-button {
+      background: var(--color-primary);
+      color: white;
+      border: none;
+      padding: var(--spacing-sm) var(--spacing-md);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+    }
+
+    .modal-title {
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+
+    .action-button {
+      padding: var(--spacing-sm) var(--spacing-md);
+      background: transparent;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    .action-button:hover {
+      background: var(--color-bg);
+    }
+
+    .action-button.delete {
+      color: var(--color-danger);
+      border-color: var(--color-danger);
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--spacing-xs);
+      margin-top: var(--spacing-xs);
+    }
+
+    .tag {
+      padding: 2px var(--spacing-sm);
+      border-radius: var(--radius-sm);
+      font-size: 0.7rem;
+      font-weight: 500;
+    }
+
+    .tag-country {
+      background: #EFF6FF;
+      color: var(--color-country);
+      border: 1px solid #DBEAFE;
+    }
+
+    .tag-product {
+      background: #ECFDF5;
+      color: var(--color-product);
+      border: 1px solid #D1FAE5;
+    }
+
+    .tag-cat1 {
+      background: #FEF3C7;
+      color: var(--color-cat1);
+      border: 1px solid #FDE68A;
+    }
+
+    .tag-cat2 {
+      background: #F3E8FF;
+      color: var(--color-cat2);
+      border: 1px solid #E9D5FF;
+    }
+
+    .tag-close {
+      margin-left: var(--spacing-sm);
+      cursor: pointer;
+      opacity: 0.6;
+    }
+
+    .tag-close:hover {
+      opacity: 1;
+    }
+
+    .add-tag-input {
+      padding: var(--spacing-sm);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+      width: 80px;
+    }
+
+    .add-tag-button {
+      padding: var(--spacing-sm) var(--spacing-md);
+      background: transparent;
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 0.75rem;
+    }
+
+    .add-tag-button:hover {
+      background: var(--color-bg);
+    }
+
+    .filter-button {
+      padding: var(--spacing-sm) var(--spacing-md);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 0.875rem;
+      background: var(--color-card);
+      transition: all 0.2s;
+    }
+
+    .filter-button:hover {
+      background: var(--color-bg);
+    }
+
+    .filter-button.active {
+      background: var(--color-primary);
+      color: white;
+      border-color: var(--color-primary);
+    }
+
+    .filter-country.active {
+      background: var(--color-country);
+      border-color: var(--color-country);
+    }
+
+    .filter-product.active {
+      background: var(--color-product);
+      border-color: var(--color-product);
+    }
+
+    .filter-category1.active {
+      background: var(--color-cat1);
+      border-color: var(--color-cat1);
+    }
+
+    .filter-category2.active {
+      background: var(--color-cat2);
+      border-color: var(--color-cat2);
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--spacing-xs);
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .filter-group span {
+      display: flex;
+      align-items: center;
+      font-weight: 500;
+      margin-right: var(--spacing-sm);
+      font-size: 0.85rem;
+    }
+
+    #filterButtons {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-sm);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .config-section {
+      margin-bottom: var(--spacing-md);
+    }
+
+    .config-section h3 {
+      margin-bottom: var(--spacing-sm);
+      font-size: 0.9rem;
+      color: var(--color-text);
+    }
+
+    .config-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--spacing-xs);
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .config-item {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-xs);
+      padding: 4px var(--spacing-sm);
+      background: var(--color-bg);
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+    }
+
+    .config-item span {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+    }
+
+    .config-remove-btn {
+      color: var(--color-danger);
+      cursor: pointer;
+      background: none;
+      border: none;
+      font-size: 1.2rem;
+      line-height: 1;
+      padding: 2px 6px;
+      margin-left: 6px;
+      border-radius: var(--radius-sm);
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+
+    .config-remove-btn:hover {
+      background: rgba(239, 68, 68, 0.15);
+    }
+
+    .config-add {
+      display: flex;
+      gap: var(--spacing-sm);
+      align-items: center;
+    }
+
+    .config-add .form-input {
+      flex: 1;
+      padding: var(--spacing-sm);
+      font-size: 0.9rem;
+    }
+
+    .config-add button {
+      white-space: nowrap;
+      padding: var(--spacing-sm) var(--spacing-md);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: var(--spacing-lg);
+      color: var(--color-text-light);
+      font-style: italic;
+      font-size: 0.85rem;
+    }
+
+    .empty-state-icon {
+      font-size: 1.5rem;
+      margin-bottom: var(--spacing-sm);
+      opacity: 0.5;
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        padding: var(--spacing-sm);
+      }
+
+      .task-actions {
+        flex-direction: column;
+        gap: var(--spacing-xs);
+      }
+
+      .task-header {
+        flex-wrap: wrap;
+      }
+
+      .task-date,
+      .task-actions {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal-overlay">
+    <div class="modal" style="max-width: 400px;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="authTitle">登录</h2>
+      </div>
+      <div class="form">
+        <input type="email" id="authEmail" class="form-input" placeholder="邮箱" required>
+        <input type="password" id="authPassword" class="form-input" placeholder="密码" required>
+        <button id="authSubmit" class="form-button" style="width: 100%;" onclick="handleAuthClick(event)">登录</button>
+        <button id="authToggle" class="action-button" style="width: 100%; margin-top: 10px;" onclick="toggleAuthModeClick()">没有账号？注册</button>
+      </div>
+      <div id="authError" class="empty-state" style="color: var(--color-danger); margin-top: 10px; display: none;"></div>
+    </div>
+  </div>
+
+  <!-- Main App Container (hidden until logged in) -->
+  <div class="container" id="mainContainer" style="display: none;">
+    <div class="header">
+      <div class="header-top">
+        <h1>任务 + 知识点管理</h1>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <button onclick="openConfigModal()" class="action-button">⚙️ 设置</button>
+          <button id="logoutButton" class="action-button" onclick="handleLogout()">退出登录</button>
+        </div>
+      </div>
+      <div class="form">
+        <div class="form-row">
+          <textarea id="taskContent" class="form-input form-textarea" placeholder="任务内容" style="min-height: 60px; resize: none;"></textarea>
+          <button id="addButton" class="form-button">添加任务</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" id="searchSection">
+      <input type="text" id="searchInput" class="form-input" placeholder="🔎 搜索内容、标签...">
+      <button id="clearSearch" class="action-button hidden">清除搜索</button>
+    </div>
+
+    <div class="section" id="exportSection">
+      <button id="exportButton" class="form-button" style="width: 100%;">📥 导出 CSV</button>
+    </div>
+
+    <div class="section" id="kpSection">
+      <div class="section-header">
+        <button class="toggle-button" id="kpToggle">▼</button>
+        💡 知识点
+      </div>
+      <div class="task-list hidden" id="kpTaskList"></div>
+    </div>
+
+    <div class="section" id="topSection">
+      <div class="section-header">📌 今日置顶</div>
+      <div class="task-list" id="topTaskList"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">⬜ 未完成任务</div>
+      <div class="task-list" id="incompleteTaskList"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <button class="toggle-button" id="completedToggle">▼</button>
+        ✅ 已完成任务
+      </div>
+      <div class="task-list hidden" id="completedTaskList"></div>
+    </div>
+
+    <div class="section" id="filterSection">
+      <div class="section-header">🔍 筛选</div>
+      <div id="filterButtons"></div>
+    </div>
+  </div>
+
+  <div id="kpModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <button class="modal-back-button" onclick="closeKpModal()">← 返回</button>
+        <h2 class="modal-title">知识点详情</h2>
+        <button class="modal-close" onclick="closeKpModal()">×</button>
+      </div>
+      <div id="kpModalContent"></div>
+    </div>
+  </div>
+
+  <div id="configModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">标签配置管理</h2>
+        <button class="modal-close" onclick="closeConfigModal()">×</button>
+      </div>
+      <div class="config-section">
+        <h3>产品列表</h3>
+        <div class="config-list" id="productConfigList"></div>
+        <div class="config-add">
+          <input type="text" id="newProduct" class="form-input" placeholder="新产品名称">
+          <button id="addProductBtn" class="action-button" type="button">添加</button>
+        </div>
+      </div>
+      <div class="config-section">
+        <h3>类别1 (产品/管理/质量/法规)</h3>
+        <div class="config-list" id="category1ConfigList"></div>
+        <div class="config-add">
+          <input type="text" id="newCategory1" class="form-input" placeholder="新类别名称">
+          <button id="addCategory1Btn" class="action-button" type="button">添加</button>
+        </div>
+      </div>
+      <div class="config-section">
+        <h3>类别2 (国家/大洲/all)</h3>
+        <div class="config-list" id="category2ConfigList"></div>
+        <div class="config-add">
+          <input type="text" id="newCategory2" class="form-input" placeholder="新类别名称">
+          <button id="addCategory2Btn" class="action-button" type="button">添加</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // Global helper functions for inline onclick handlers
+    // (Must be defined immediately, before any other code)
+    // ============================================================
+
+    function handleAuthClick(e) {
+      if (e) e.preventDefault();
+      if (window.handleAuth) {
+        window.handleAuth(e);
+      }
+    }
+
+    function toggleAuthModeClick() {
+      console.log('toggleAuthModeClick called');
+      const title = document.getElementById('authTitle');
+      const button = document.getElementById('authToggle');
+      const submit = document.getElementById('authSubmit');
+      const errorDiv = document.getElementById('authError');
+
+      console.log('Current title:', title?.textContent);
+      console.log('Current button:', button?.textContent);
+      console.log('Current submit:', submit?.textContent);
+
+      if (!title || !button || !submit) {
+        console.error('Required elements not found');
+        return;
+      }
+
+      errorDiv.style.display = 'none';
+
+      if (title.textContent === '登录') {
+        title.textContent = '注册';
+        button.textContent = '已有账号？登录';
+        submit.textContent = '注册';
+        console.log('Switched to registration mode');
+      } else {
+        title.textContent = '登录';
+        button.textContent = '没有账号？注册';
+        submit.textContent = '登录';
+        console.log('Switched to login mode');
+      }
+    }
+
+    function handleLogoutClick() {
+      if (window.handleLogout) {
+        window.handleLogout();
+      }
+    }
+
+    // Also expose to window object for extra safety
+    window.toggleAuthModeClick = toggleAuthModeClick;
+    window.handleAuthClick = handleAuthClick;
+    window.handleLogoutClick = handleLogoutClick;
+
+    // ============================================================
+    // Supabase Configuration
+    // ============================================================
+
+    // TODO: Replace with your actual Supabase URL and anon key
+    const SUPABASE_URL = 'https://wtkeaftudcovipiboiza.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_lrK8vVNoCkzYJ-CxAscNTg_DV6HqRpL';
+
+    let supabase = null;
+    try {
+      if (!window.supabase) {
+        console.error('Supabase library not loaded. Check if the CDN script is blocked.');
+        alert('无法加载 Supabase 库，请检查网络连接或刷新页面重试。');
+      } else {
+        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        console.log('Supabase client initialized successfully');
+      }
+    } catch (error) {
+      console.error('Error initializing Supabase:', error);
+      alert('初始化 Supabase 时出错: ' + error.message);
+    }
+
+    // ============================================================
+    // Authentication State
+    // ============================================================
+
+    let currentUser = null;
+    let authSubscription = null;
+
+    // ============================================================
+    // Authentication Functions
+    // ============================================================
+
+    window.handleAuth = async function(e) {
+      if (e) e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const isRegister = document.getElementById('authTitle').textContent === '注册';
+      const errorDiv = document.getElementById('authError');
+      const submitBtn = document.getElementById('authSubmit');
+
+      if (!email || !password) {
+        errorDiv.textContent = '请填写邮箱和密码';
+        errorDiv.style.display = 'block';
+        return;
+      }
+
+      // Show loading state
+      submitBtn.disabled = true;
+      submitBtn.textContent = '处理中...';
+      errorDiv.style.display = 'none';
+
+      try {
+        console.log('Attempting to', isRegister ? 'register' : 'login', 'user:', email);
+
+        let result;
+        if (isRegister) {
+          result = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              emailRedirectTo: window.location.href
+            }
+          });
+          console.log('Registration result:', result);
+        } else {
+          result = await supabase.auth.signInWithPassword({ email, password });
+          console.log('Login result:', result);
+        }
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        errorDiv.style.display = 'none';
+
+        if (isRegister) {
+          // For registration, Supabase may send a confirmation email
+          // or auto-confirm depending on settings
+          if (result.data.user && !result.data.session) {
+            // Email confirmation required
+            errorDiv.textContent = '注册成功！请检查邮箱确认您的账号。';
+            errorDiv.style.color = 'var(--color-primary)';
+            errorDiv.style.display = 'block';
+          } else if (result.data.session) {
+            // Auto-confirmed, user is logged in
+            console.log('Registration successful, user logged in');
+          }
+        } else {
+          // For login, user is now logged in
+          console.log('Login successful');
+        }
+      } catch (error) {
+        console.error('Auth error:', error);
+        errorDiv.style.color = 'var(--color-danger)';
+        errorDiv.textContent = error.message;
+        errorDiv.style.display = 'block';
+      } finally {
+        // Reset button state
+        submitBtn.disabled = false;
+        submitBtn.textContent = isRegister ? '注册' : '登录';
+      }
+    }
+
+    // toggleAuthMode is now handled by toggleAuthModeClick inline function
+
+    window.handleLogout = async function() {
+      await supabase.auth.signOut();
+      currentUser = null;
+      updateAuthUI();
+    }
+
+    // Initialize auth state
+    async function initAuth() {
+      const { data: { session } } = await supabase.auth.getSession();
+      currentUser = session?.user || null;
+      console.log('Initial auth state:', currentUser ? 'Logged in' : 'Not logged in');
+      updateAuthUI();
+
+      // Listen for auth state changes
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        console.log('Auth state changed:', event, session?.user ? 'Logged in' : 'Not logged in');
+        currentUser = session?.user || null;
+        updateAuthUI();
+      });
+      authSubscription = subscription;
+    }
+
+    function updateAuthUI() {
+      const authModal = document.getElementById('authModal');
+      const mainContainer = document.getElementById('mainContainer');
+
+      if (currentUser) {
+        authModal.classList.add('hidden');
+        mainContainer.style.display = 'block';
+        loadUserConfig().then(() => loadTasks());
+      } else {
+        authModal.classList.remove('hidden');
+        mainContainer.style.display = 'none';
+      }
+    }
+
+    // ============================================================
+    // Tag Detection Config (User-specific)
+    // ============================================================
+
+    const DEFAULT_CONFIG = {
+      countries: ['中国','美国','英国','日本','韩国','德国','法国','澳大利亚','加拿大','印度','巴西','俄罗斯','意大利','西班牙','荷兰','瑞士','瑞典','新加坡','泰国','越南','马来西亚','印尼','亚洲','欧洲','非洲','北美洲','南美洲','大洋洲','南极洲'],
+      products: ['iPhone','Android','Windows','Mac','Linux','Chrome','Firefox','Safari','Edge','Python','JavaScript','Java','C++','C#','PHP','Ruby','Go','Rust','Swift','Kotlin'],
+      category1: ['产品','管理','质量','法规'],
+      category2: ['国家','大洲','all']
+    };
+
+    let appConfig = { ...DEFAULT_CONFIG };
+
+    // ============================================================
+    // Supabase Config Functions
+    // ============================================================
+
+    async function loadUserConfig() {
+      if (!currentUser) return;
+
+      const { data: configs, error } = await supabase
+        .from('user_configs')
+        .select('*')
+        .eq('user_id', currentUser.id);
+
+      if (error) {
+        console.error('Error loading config:', error);
+        return;
+      }
+
+      // Update appConfig from database
+      if (configs) {
+        configs.forEach(config => {
+          appConfig[config.key] = config.value;
+        });
+      }
+    }
+
+    async function saveUserConfig(key, value) {
+      if (!currentUser) return;
+
+      const { error } = await supabase
+        .from('user_configs')
+        .upsert({
+          user_id: currentUser.id,
+          key,
+          value
+        });
+
+      if (error) {
+        console.error('Error saving config:', error);
+      }
+    }
+
+    // ============================================================
+    // Config UI Functions
+    // ============================================================
+
+    function openConfigModal() {
+      const modal = document.getElementById('configModal');
+      modal.classList.remove('hidden');
+      renderConfigList('product', appConfig.products);
+      renderConfigList('category1', appConfig.category1);
+      renderConfigList('category2', appConfig.category2);
+    }
+
+    function closeConfigModal() {
+      const modal = document.getElementById('configModal');
+      modal.classList.add('hidden');
+    }
+
+    function renderConfigList(type, items) {
+      const container = document.getElementById(type + 'ConfigList');
+      if (!container) return;
+      container.innerHTML = '';
+      container.dataset.configType = type;
+      items.forEach(item => {
+        const itemDiv = document.createElement('div');
+        itemDiv.className = 'config-item';
+
+        const span = document.createElement('span');
+        span.textContent = item;
+        itemDiv.appendChild(span);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'config-remove-btn';
+        removeBtn.textContent = '×';
+        removeBtn.title = '删除 ' + item;
+        removeBtn.type = 'button';
+        removeBtn.dataset.item = item;
+        itemDiv.appendChild(removeBtn);
+
+        container.appendChild(itemDiv);
+      });
+    }
+
+    async function addConfigItem(type) {
+      const inputId = type === 'product' ? 'newProduct' : (type === 'category1' ? 'newCategory1' : 'newCategory2');
+      const input = document.getElementById(inputId);
+      if (!input) {
+        console.error('Input not found:', inputId);
+        return;
+      }
+      const value = input.value.trim();
+      if (value) {
+        const configKey = type === 'product' ? 'products' : type;
+        if (!appConfig[configKey].includes(value)) {
+          appConfig[configKey].push(value);
+          await saveUserConfig(configKey, appConfig[configKey]);
+          renderConfigList(type, appConfig[configKey]);
+          input.value = '';
+          render();
+        } else {
+          alert('该配置已存在');
+        }
+      }
+    }
+
+    async function removeConfigItem(type, value) {
+      if (confirm('确定删除 ' + value + ' 吗？')) {
+        const configKey = type === 'product' ? 'products' : type;
+        appConfig[configKey] = appConfig[configKey].filter(v => v !== value);
+        await saveUserConfig(configKey, appConfig[configKey]);
+        renderConfigList(type, appConfig[configKey]);
+        render();
+      }
+    }
+
+    // Global wrapper functions for onclick handlers
+    window.addConfigItem = addConfigItem;
+    window.removeConfigItem = removeConfigItem;
+
+    // Expose auth functions for debugging
+    window.testAuth = async function() {
+      console.log('Current user:', currentUser);
+      const { data: { session } } = await supabase.auth.getSession();
+      console.log('Current session:', session);
+      return { user: currentUser, session };
+    };
+
+    // Tag Detection Logic
+    function extractTags(text) {
+      const tags = [];
+      const combinedText = text || '';
+
+      // Detect countries
+      appConfig.countries.forEach(country => {
+        if (combinedText.includes(country)) {
+          tags.push({ type: 'country', value: country });
+        }
+      });
+
+      // Detect products
+      appConfig.products.forEach(product => {
+        if (combinedText.includes(product)) {
+          tags.push({ type: 'product', value: product });
+        }
+      });
+
+      // Detect category1
+      appConfig.category1.forEach(cat => {
+        if (combinedText.includes(cat)) {
+          tags.push({ type: 'category1', value: cat });
+        }
+      });
+
+      // Detect category2
+      appConfig.category2.forEach(cat => {
+        if (combinedText.includes(cat)) {
+          tags.push({ type: 'category2', value: cat });
+        }
+      });
+
+      return tags;
+    }
+
+    // Filter Aggregation Functions
+    function aggregateTagsByType(tagType) {
+      const uniqueTags = new Set();
+      tasks.forEach(task => {
+        task.tags.forEach(tag => {
+          if (tag.type === tagType) {
+            uniqueTags.add(tag.value);
+          }
+        });
+      });
+      return Array.from(uniqueTags);
+    }
+
+    function getAllFilters() {
+      return {
+        countries: aggregateTagsByType('country'),
+        products: aggregateTagsByType('product'),
+        category1: aggregateTagsByType('category1'),
+        category2: aggregateTagsByType('category2')
+      };
+    }
+
+    // Filter Functions
+    function setFilter(type, value) {
+      if (filterState.type === type && filterState.value === value) {
+        clearFilter();
+      } else {
+        filterState = { type, value };
+        isFiltering = true;
+      }
+      renderFilters();
+      render();
+    }
+
+    function clearFilter() {
+      filterState = { type: null, value: null };
+      isFiltering = false;
+      renderFilters();
+      render();
+    }
+
+    function getFilteredTasks() {
+      let result = tasks;
+
+      // Apply filter
+      if (isFiltering) {
+        result = result.filter(task => {
+          return task.tags.some(tag =>
+            tag.type === filterState.type && tag.value === filterState.value
+          );
+        });
+      }
+
+      // Apply search
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        result = result.filter(task => {
+          const contentMatch = (task.content || '').toLowerCase().includes(query);
+          const tagMatch = task.tags.some(tag => tag.value.toLowerCase().includes(query));
+          return contentMatch || tagMatch;
+        });
+      }
+
+      return result;
+    }
+
+    // Search Functions
+    function handleSearch(e) {
+      searchQuery = e.target.value.trim();
+      if (searchQuery) {
+        clearSearch.classList.remove('hidden');
+      } else {
+        clearSearch.classList.add('hidden');
+      }
+      render();
+    }
+
+    function clearSearchInput() {
+      searchInput.value = '';
+      searchQuery = '';
+      clearSearch.classList.add('hidden');
+      render();
+    }
+
+    // Data Model
+    function createTask(content) {
+      const tags = extractTags(content);
+      return {
+        id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
+        title: content,
+        content,
+        tags,
+        date: new Date().toISOString().split('T')[0],
+        isTop: false,
+        isCompleted: false,
+        isKnowledgePoint: false
+      };
+    }
+
+    // ============================================================
+    // Supabase Task Functions
+    // ============================================================
+
+    async function saveTask(task) {
+      if (!currentUser) return;
+
+      const { data, error } = await supabase
+        .from('tasks')
+        .upsert({
+          id: task.id || undefined,
+          user_id: currentUser.id,
+          title: task.title,
+          content: task.content,
+          date: task.date,
+          is_top: task.isTop,
+          is_completed: task.isCompleted,
+          is_knowledge_point: task.isKnowledgePoint
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error saving task:', error);
+        return null;
+      }
+
+      // Save tags
+      if (task.tags && task.tags.length > 0) {
+        await supabase.from('tags').delete().eq('task_id', data.id);
+        for (const tag of task.tags) {
+          await supabase.from('tags').insert({
+            task_id: data.id,
+            type: tag.type,
+            value: tag.value
+          });
+        }
+      }
+
+      return data;
+    }
+
+    async function loadTasks() {
+      if (!currentUser) {
+        tasks = [];
+        render();
+        return;
+      }
+
+      const { data: tasksData, error } = await supabase
+        .from('tasks')
+        .select('*, tags(*)')
+        .eq('user_id', currentUser.id)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error loading tasks:', error);
+        tasks = [];
+      } else {
+        tasks = tasksData.map(task => ({
+          id: task.id,
+          title: task.title,
+          content: task.content,
+          date: task.date,
+          isTop: task.is_top,
+          isCompleted: task.is_completed,
+          isKnowledgePoint: task.is_knowledge_point,
+          tags: task.tags ? task.tags.map(t => ({ type: t.type, value: t.value })) : []
+        }));
+      }
+
+      render();
+    }
+
+    async function deleteTaskFromSupabase(id) {
+      if (!currentUser) return;
+
+      // Tags will be deleted automatically due to CASCADE
+      const { error } = await supabase
+        .from('tasks')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', currentUser.id);
+
+      if (error) {
+        console.error('Error deleting task:', error);
+      }
+    }
+
+    // ============================================================
+    // State
+    // ============================================================
+
+    let tasks = [];
+    let showCompleted = false;
+    let showKp = false;
+    let currentKpTaskId = null;
+    let filterState = { type: null, value: null };
+    let isFiltering = false;
+    let searchQuery = '';
+
+    // DOM Elements
+    const taskContentInput = document.getElementById('taskContent');
+    const addButton = document.getElementById('addButton');
+    const topTaskList = document.getElementById('topTaskList');
+    const incompleteTaskList = document.getElementById('incompleteTaskList');
+    const completedTaskList = document.getElementById('completedTaskList');
+    const completedToggle = document.getElementById('completedToggle');
+    const kpTaskList = document.getElementById('kpTaskList');
+    const kpToggle = document.getElementById('kpToggle');
+    const filterButtons = document.getElementById('filterButtons');
+    const searchInput = document.getElementById('searchInput');
+    const clearSearch = document.getElementById('clearSearch');
+    const exportButton = document.getElementById('exportButton');
+
+    // Render Functions
+    function formatDate(dateStr) {
+      const date = new Date(dateStr);
+      return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+    }
+
+    function renderTask(task) {
+      const card = document.createElement('div');
+      card.className = `task-card ${task.isCompleted ? 'task-completed' : ''}`;
+      card.dataset.id = task.id;
+
+      const tagsHtml = task.tags.map(tag => {
+        const className = `tag-${tag.type}`;
+        return `<span class="tag ${className}" data-tag-type="${tag.type}" data-tag-value="${tag.value}">${tag.value}<span class="tag-close">×</span></span>`;
+      }).join('');
+
+      const topIcon = task.isTop ? '<span class="top-icon" onclick="toggleTop(\'' + task.id + '\')">📌</span>' : '<span class="top-icon" onclick="toggleTop(\'' + task.id + '\')">📌🔓</span>';
+      const kpIcon = task.isKnowledgePoint ? '<span class="kp-icon active" onclick="toggleKnowledgePoint(event, \'' + task.id + '\')">💡</span>' : '<span class="kp-icon" onclick="toggleKnowledgePoint(event, \'' + task.id + '\')">💡</span>';
+
+      card.innerHTML = `
+        <div class="task-header">
+          <span class="task-date">${formatDate(task.date)}</span>
+          <input type="checkbox" class="task-checkbox" ${task.isCompleted ? 'checked' : ''}>
+          <div class="task-content">
+            <div class="task-title">${topIcon}${kpIcon}</div>
+            <div class="task-text">${task.content || ''}</div>
+            <div class="tags">
+              ${tagsHtml}
+              <button class="add-tag-button" data-task-id="${task.id}">+标签</button>
+            </div>
+          </div>
+          <div class="task-actions">
+            <button class="action-button" onclick="editTask('${task.id}')">编辑</button>
+            <button class="action-button delete" onclick="deleteTask('${task.id}')">删除</button>
+          </div>
+        </div>
+      `;
+      return card;
+    }
+
+    function render() {
+      topTaskList.innerHTML = '';
+      incompleteTaskList.innerHTML = '';
+      completedTaskList.innerHTML = '';
+      kpTaskList.innerHTML = '';
+
+      const displayTasks = getFilteredTasks();
+
+      const sortedTasks = [...displayTasks].sort((a, b) => {
+        if (a.isTop && !b.isTop) return -1;
+        if (!a.isTop && b.isTop) return 1;
+        return new Date(b.date) - new Date(a.date);
+      });
+
+      sortedTasks.forEach(task => {
+        const card = renderTask(task);
+
+        if (task.isKnowledgePoint && !task.isTop && !task.isCompleted) {
+          kpTaskList.appendChild(card);
+        } else if (task.isTop) {
+          topTaskList.appendChild(card);
+        } else if (task.isCompleted) {
+          completedTaskList.appendChild(card);
+        } else {
+          incompleteTaskList.appendChild(card);
+        }
+      });
+
+      // Empty states
+      if (topTaskList.children.length === 0 && !isFiltering && !searchQuery) {
+        topTaskList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📌</div>暂无置顶任务</div>';
+      }
+      if (incompleteTaskList.children.length === 0 && !isFiltering && !searchQuery) {
+        incompleteTaskList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⬜</div>太棒了！所有任务已完成</div>';
+      }
+      if (completedTaskList.children.length === 0) {
+        completedTaskList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">✅</div>暂无已完成任务</div>';
+      }
+      if (kpTaskList.children.length === 0 && !isFiltering && !searchQuery) {
+        kpTaskList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">💡</div>暂无知识点</div>';
+      }
+
+      // Show completed when filtering
+      if (isFiltering && !showCompleted) {
+        completedTaskList.classList.remove('hidden');
+      } else if (!isFiltering && !showCompleted) {
+        completedTaskList.classList.add('hidden');
+      }
+
+      // Show kp when filtering
+      if (isFiltering && !showKp) {
+        kpTaskList.classList.remove('hidden');
+      } else if (!isFiltering && !showKp) {
+        kpTaskList.classList.add('hidden');
+      }
+
+      renderFilters();
+    }
+
+    function renderFilters() {
+      const container = document.getElementById('filterButtons');
+      const filters = getAllFilters();
+
+      let html = '<button class="filter-button ' + (!isFiltering ? 'active' : '') + '" onclick="clearFilter()">全部 / All</button>';
+
+      // Country filters
+      if (filters.countries.length > 0) {
+        html += '<div class="filter-group"><span>国家:</span>';
+        filters.countries.forEach(country => {
+          const isActive = filterState.type === 'country' && filterState.value === country;
+          const count = tasks.filter(t => t.tags.some(tag => tag.type === 'country' && tag.value === country)).length;
+          html += '<button class="filter-button filter-country ' + (isActive ? 'active' : '') +
+                  '" onclick="setFilter(\'country\', \'' + country + '\')">' + country + ' (' + count + ')</button>';
+        });
+        html += '</div>';
+      }
+
+      // Product filters
+      if (filters.products.length > 0) {
+        html += '<div class="filter-group"><span>产品:</span>';
+        filters.products.forEach(product => {
+          const isActive = filterState.type === 'product' && filterState.value === product;
+          const count = tasks.filter(t => t.tags.some(tag => tag.type === 'product' && tag.value === product)).length;
+          html += '<button class="filter-button filter-product ' + (isActive ? 'active' : '') +
+                  '" onclick="setFilter(\'product\', \'' + product + '\')">' + product + ' (' + count + ')</button>';
+        });
+        html += '</div>';
+      }
+
+      // Category filters
+      const allCategories = [...new Set([...filters.category1, ...filters.category2])];
+      if (allCategories.length > 0) {
+        html += '<div class="filter-group"><span>类别:</span>';
+        allCategories.forEach(cat => {
+          const catType = filters.category1.includes(cat) ? 'category1' : 'category2';
+          const isActive = filterState.type === catType && filterState.value === cat;
+          const count = tasks.filter(t => t.tags.some(tag => tag.value === cat)).length;
+          html += '<button class="filter-button filter-' + catType + ' ' + (isActive ? 'active' : '') +
+                  '" onclick="setFilter(\'' + catType + '\', \'' + cat + '\')">' + cat + ' (' + count + ')</button>';
+        });
+        html += '</div>';
+      }
+
+      container.innerHTML = html;
+    }
+
+    // Task Operations
+    async function addTask() {
+      const content = taskContentInput.value.trim();
+
+      if (!content || !currentUser) return;
+
+      const task = createTask(content);
+      const savedTask = await saveTask(task);
+
+      if (savedTask) {
+        tasks.push({
+          ...task,
+          id: savedTask.id,
+          date: savedTask.date
+        });
+        render();
+        taskContentInput.value = '';
+      }
+    }
+
+    async function deleteTask(id) {
+      if (!confirm('确定删除此任务吗？')) return;
+
+      await deleteTaskFromSupabase(id);
+      tasks = tasks.filter(t => t.id !== id);
+      render();
+    }
+
+    async function editTask(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+
+      const newContent = prompt('编辑内容:', task.content);
+      if (newContent !== null) {
+        task.content = newContent;
+        task.title = newContent;
+        // Re-detect tags
+        task.tags = extractTags(newContent);
+        await saveTask(task);
+        render();
+      }
+    }
+
+    async function toggleCompleted(id) {
+      const task = tasks.find(t => t.id === id);
+      if (task) {
+        task.isCompleted = !task.isCompleted;
+        await saveTask(task);
+        render();
+      }
+    }
+
+    async function toggleTop(id) {
+      event.stopPropagation();
+      const task = tasks.find(t => t.id === id);
+      if (task) {
+        task.isTop = !task.isTop;
+        await saveTask(task);
+        render();
+      }
+    }
+
+    // Knowledge Point Functions
+    async function toggleKnowledgePoint(event, id) {
+      event.stopPropagation();
+      const task = tasks.find(t => t.id === id);
+      if (task) {
+        task.isKnowledgePoint = !task.isKnowledgePoint;
+        await saveTask(task);
+        render();
+      }
+    }
+
+    function openKpModal(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (task) {
+        currentKpTaskId = taskId;
+        const modal = document.getElementById('kpModal');
+        const content = document.getElementById('kpModalContent');
+
+        const tagsHtml = task.tags.map(tag => {
+          const className = `tag-${tag.type}`;
+          return `<span class="tag ${className}">${tag.value}</span>`;
+        }).join('');
+
+        content.innerHTML = `
+          <div class="kp-section">
+            <h3>内容</h3>
+            <div class="kp-content">${task.content || '无内容'}</div>
+          </div>
+          <div class="kp-section">
+            <h3>标签</h3>
+            <div class="tags">${tagsHtml || '<span>无标签</span>'}</div>
+          </div>
+          <div class="kp-section">
+            <h3>创建时间</h3>
+            <div>${formatDate(task.date)}</div>
+          </div>
+        `;
+
+        modal.classList.remove('hidden');
+      }
+    }
+
+    function closeKpModal() {
+      const modal = document.getElementById('kpModal');
+      modal.classList.add('hidden');
+      currentKpTaskId = null;
+    }
+
+    // Export Functions
+    function exportToCSV() {
+      if (tasks.length === 0) {
+        alert('没有数据可导出');
+        return;
+      }
+
+      const headers = ['ID', '内容', '标签', '日期', '置顶', '已完成', '知识点'];
+      const rows = tasks.map(task => {
+        const tagsStr = task.tags.map(t => `${t.type}:${t.value}`).join('; ');
+        return [
+          task.id,
+          task.content || '',
+          tagsStr,
+          formatDate(task.date),
+          task.isTop ? '是' : '否',
+          task.isCompleted ? '是' : '否',
+          task.isKnowledgePoint ? '是' : '否'
+        ].map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',');
+      });
+
+      const csvContent = '﻿' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+
+      link.setAttribute('href', url);
+      link.setAttribute('download', `任务导出_${new Date().toISOString().split('T')[0]}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // Event Listeners
+    addButton.addEventListener('click', addTask);
+
+    topTaskList.addEventListener('change', (e) => {
+      if (e.target.classList.contains('task-checkbox')) {
+        const card = e.target.closest('.task-card');
+        toggleCompleted(card.dataset.id);
+      }
+    });
+
+    incompleteTaskList.addEventListener('change', (e) => {
+      if (e.target.classList.contains('task-checkbox')) {
+        const card = e.target.closest('.task-card');
+        toggleCompleted(card.dataset.id);
+      }
+    });
+
+    completedTaskList.addEventListener('change', (e) => {
+      if (e.target.classList.contains('task-checkbox')) {
+        const card = e.target.closest('.task-card');
+        toggleCompleted(card.dataset.id);
+      }
+    });
+
+    completedToggle.addEventListener('click', () => {
+      showCompleted = !showCompleted;
+      completedToggle.textContent = showCompleted ? '▲' : '▼';
+      completedTaskList.classList.toggle('hidden', !showCompleted);
+    });
+
+    kpToggle.addEventListener('click', () => {
+      showKp = !showKp;
+      kpToggle.textContent = showKp ? '▲' : '▼';
+      kpTaskList.classList.toggle('hidden', !showKp);
+    });
+
+    kpTaskList.addEventListener('click', (e) => {
+      const card = e.target.closest('.task-card');
+      if (card && !e.target.classList.contains('action-button') &&
+          !e.target.classList.contains('task-checkbox') &&
+          !e.target.classList.contains('top-icon') &&
+          !e.target.classList.contains('kp-icon') &&
+          !e.target.classList.contains('tag-close') &&
+          !e.target.classList.contains('add-tag-button')) {
+        openKpModal(card.dataset.id);
+      }
+    });
+
+    searchInput.addEventListener('input', handleSearch);
+    clearSearch.addEventListener('click', clearSearchInput);
+    exportButton.addEventListener('click', exportToCSV);
+
+    // Tag event delegation - handle tag removal and add tag button clicks
+    async function handleTagClick(e) {
+      const tagClose = e.target.closest('.tag-close');
+      const addTagButton = e.target.closest('.add-tag-button');
+
+      if (tagClose) {
+        e.preventDefault();
+        e.stopPropagation();
+        const tag = tagClose.closest('.tag');
+        const taskCard = e.target.closest('.task-card');
+        if (tag && taskCard) {
+          const tagType = tag.dataset.tagType;
+          const tagValue = tag.dataset.tagValue;
+          const taskId = taskCard.dataset.id;
+          const task = tasks.find(t => t.id === taskId);
+          if (task) {
+            task.tags = task.tags.filter(t => !(t.type === tagType && t.value === tagValue));
+            await saveTask(task);
+            render();
+          }
+        }
+      } else if (addTagButton) {
+        e.preventDefault();
+        e.stopPropagation();
+        const taskId = addTagButton.dataset.taskId;
+        const input = prompt('添加自定义标签:');
+        if (input && input.trim()) {
+          const task = tasks.find(t => t.id === taskId);
+          if (task) {
+            const isCountry = appConfig.countries.includes(input);
+            const isProduct = appConfig.products.includes(input);
+            const isCat1 = appConfig.category1.includes(input);
+            const isCat2 = appConfig.category2.includes(input);
+
+            let tagType = 'category2';
+            if (isCountry) tagType = 'country';
+            else if (isProduct) tagType = 'product';
+            else if (isCat1) tagType = 'category1';
+            else if (isCat2) tagType = 'category2';
+
+            task.tags.push({ type: tagType, value: input });
+            await saveTask(task);
+            render();
+          }
+        }
+      }
+    }
+
+    topTaskList.addEventListener('click', handleTagClick);
+    incompleteTaskList.addEventListener('click', handleTagClick);
+    completedTaskList.addEventListener('click', handleTagClick);
+    kpTaskList.addEventListener('click', handleTagClick);
+
+    // Config item deletion event delegation
+    const productConfigList = document.getElementById('productConfigList');
+    const category1ConfigList = document.getElementById('category1ConfigList');
+    const category2ConfigList = document.getElementById('category2ConfigList');
+
+    async function handleConfigDeleteClick(e) {
+      const removeBtn = e.target.closest('.config-remove-btn');
+      if (removeBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const container = removeBtn.closest('.config-list');
+        const type = container.dataset.configType;
+        const configKey = type === 'product' ? 'products' : type;
+        const item = removeBtn.dataset.item;
+        if (confirm('确定删除 ' + item + ' 吗？')) {
+          appConfig[configKey] = appConfig[configKey].filter(v => v !== item);
+          await saveUserConfig(configKey, appConfig[configKey]);
+          renderConfigList(type, appConfig[configKey]);
+          render();
+        }
+      }
+    }
+
+    productConfigList.addEventListener('click', handleConfigDeleteClick);
+    category1ConfigList.addEventListener('click', handleConfigDeleteClick);
+    category2ConfigList.addEventListener('click', handleConfigDeleteClick);
+
+    // Config add button event binding
+    const addProductBtn = document.getElementById('addProductBtn');
+    const addCategory1Btn = document.getElementById('addCategory1Btn');
+    const addCategory2Btn = document.getElementById('addCategory2Btn');
+
+    addProductBtn.addEventListener('click', () => addConfigItem('product'));
+    addCategory1Btn.addEventListener('click', () => addConfigItem('category1'));
+    addCategory2Btn.addEventListener('click', () => addConfigItem('category2'));
+
+    // Initialize authentication on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      console.log('DOM loaded');
+      console.log('toggleAuthModeClick exists:', typeof toggleAuthModeClick);
+      console.log('supabase exists:', typeof window.supabase);
+      initAuth();
+    });
+
+    // Initial render - only after auth check completes
+    // render() is called by updateAuthUI() when user is logged in
+  </script>
+</body>
+</html>

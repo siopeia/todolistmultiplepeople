@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(planning-and-task-breakdown)",
+      "Bash(node -c \"D:\\\\todolist\\\\index.html\")",
+      "Bash(node -c index.html)",
+      "Bash(git init *)",
+      "Bash(git add *)"
+    ]
+  }
+}
