@@ -173,6 +173,9 @@ a{color:var(--accent);text-decoration:none}
 
 .empty-state{text-align:center;padding:20px 0;color:var(--text-muted);font-size:0.82rem}
 .loading-state{text-align:center;padding:40px 0;color:var(--text-muted);font-size:0.85rem}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:200;padding:8px 16px;border-radius:var(--radius-sm);font-size:0.82rem;max-width:400px;text-align:center;display:none;box-shadow:0 4px 12px rgba(0,0,0,.3);pointer-events:none}
+.toast.error{background:#ef4444;color:#fff}
+.toast.success{background:#22c55e;color:#fff}
 </style>
 </head>
 <body>
@@ -276,6 +279,8 @@ a{color:var(--accent);text-decoration:none}
   </div>
 </div>
 
+<div class="toast" id="toast"></div>
+
 <script>
 var SUPABASE_URL = 'https://wtkeaftudcovipiboiza.supabase.co';
 var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind0a2VhZnR1ZGNvdmlwaWJvaXphIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg5OTk5NTAsImV4cCI6MjA5NDU3NTk1MH0.HViUvgUwHjsA2vfZUcxnskiDNgKGNGp3KyUjpUiDGBk';
@@ -319,6 +324,25 @@ function createMinimalSupabaseClient(url, anonKey) {
   }
 
   var auth = {
+    async refreshSession() {
+      var stored = getStoredSession();
+      if (!stored || !stored.refresh_token) { return { data: { session: null }, error: { message: '无刷新令牌' } }; }
+      var result = await authFetch('/token?grant_type=refresh_token', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: stored.refresh_token })
+      });
+      if (result.data && result.data.access_token) {
+        var newSession = {
+          access_token: result.data.access_token,
+          refresh_token: result.data.refresh_token,
+          user: result.data.user || stored.user
+        };
+        storeSession(newSession);
+        return { data: { session: newSession }, error: null };
+      }
+      storeSession(null);
+      return { data: { session: null }, error: result.error || { message: '刷新令牌失败' } };
+    },
     async getSession() {
       var session = getStoredSession();
       if (!session || !session.access_token) { return { data: { session: null }, error: null }; }
@@ -326,6 +350,10 @@ function createMinimalSupabaseClient(url, anonKey) {
         headers: { 'apikey': anonKey, 'Authorization': 'Bearer ' + session.access_token }
       });
       if (res.ok) { return { data: { session: session }, error: null }; }
+      if (res.status === 401) {
+        var refreshResult = await auth.refreshSession();
+        return refreshResult;
+      }
       storeSession(null);
       return { data: { session: null }, error: null };
     },
@@ -417,6 +445,7 @@ function createMinimalSupabaseClient(url, anonKey) {
       },
       delete: function() {
         queryMethod = 'DELETE';
+        preferHeaders = 'return=representation';
         return builder;
       },
       upsert: function(obj, opts) {
@@ -435,7 +464,8 @@ function createMinimalSupabaseClient(url, anonKey) {
       },
       order: function(col, opts) {
         opts = opts || {};
-        orderBy = '&order=' + encodeURIComponent(col + (opts.ascending !== false ? '.asc' : '.desc'));
+        orderBy = (opts.ascending !== false ? '.asc' : '.desc');
+        orderBy = 'order=' + encodeURIComponent(col + orderBy);
         return builder;
       },
       single: function() {
@@ -445,10 +475,12 @@ function createMinimalSupabaseClient(url, anonKey) {
       },
       execute: async function() {
         var url = REST_URL + '/' + table + queryString;
+        var needQuery = queryString.indexOf('?') !== -1;
         for (var i = 0; i < filters.length; i++) {
-          url += '&' + filters[i].col + '=' + filters[i].op + '.' + encodeURIComponent(String(filters[i].val));
+          url += (needQuery ? '&' : '?') + filters[i].col + '=' + filters[i].op + '.' + encodeURIComponent(String(filters[i].val));
+          needQuery = true;
         }
-        if (orderBy) { url += orderBy; }
+        if (orderBy) { url += (needQuery ? '&' : '?') + orderBy; needQuery = true; }
         var headers = { 'apikey': anonKey, 'Content-Type': 'application/json' };
         var session = getStoredSession();
         if (session && session.access_token) { headers['Authorization'] = 'Bearer ' + session.access_token; }
@@ -459,6 +491,21 @@ function createMinimalSupabaseClient(url, anonKey) {
             headers: headers,
             body: queryBody ? JSON.stringify(queryBody) : undefined
           });
+          if (res.status === 401) {
+            var refreshResult = await auth.refreshSession();
+            if (refreshResult.data && refreshResult.data.session) {
+              headers['Authorization'] = 'Bearer ' + refreshResult.data.session.access_token;
+              res = await fetch(url, {
+                method: queryMethod,
+                headers: headers,
+                body: queryBody ? JSON.stringify(queryBody) : undefined
+              });
+            } else {
+              storeSession(null);
+              notifyAuthChange('SIGNED_OUT', null);
+              return { data: null, error: { message: '登录已过期，请重新登录' } };
+            }
+          }
           if (!res.ok) {
             var errText = await res.text().catch(function() { return ''; });
             return { data: null, error: { message: 'HTTP ' + res.status + ': ' + errText } };
@@ -519,6 +566,15 @@ var selectedProduct = '';
 function uid() { return crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
 function today() { var d=new Date(); return d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate(); }
 function esc(s) { if (!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function showToast(msg, type) {
+  var el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'toast ' + (type || 'error');
+  el.style.display = 'block';
+  setTimeout(function() { el.style.display = 'none'; }, 3000);
+}
 
 function showAuth() {
   document.getElementById('auth-view').style.display = 'flex';
@@ -621,6 +677,7 @@ async function loadAllData() {
     console.error('Load data error:', err);
     data.tasks = [];
     data.config = { countries: ['中国','美国','日本'], products: ['产品A','产品B','产品C'] };
+    showToast('数据加载失败: ' + (err.message || '请刷新重试'));
   }
   render();
 }
@@ -636,7 +693,7 @@ async function saveConfig() {
       { user_id: session.user.id, key: 'products', value: data.config.products },
       { onConflict: 'user_id,key', ignoreDuplicates: false }
     );
-  } catch(e) { console.error('saveConfig error:', e); }
+  } catch(e) { showToast('设置保存失败'); }
 }
 
 async function syncTaskInsert(task, tags) {
@@ -650,7 +707,7 @@ async function syncTaskInsert(task, tags) {
       is_top: task.is_top,
       is_completed: task.is_completed
     }).select().single();
-    if (result.error) { console.error('Insert task error:', result.error); return; }
+    if (result.error) { showToast('保存失败: ' + result.error.message); return; }
     task.id = result.data.id;
     for (var i = 0; i < tags.length; i++) {
       var tagResult = await sb.from('tags').insert({
@@ -658,17 +715,23 @@ async function syncTaskInsert(task, tags) {
       }).select().single();
       if (tagResult.data) tags[i].id = tagResult.data.id;
     }
-  } catch(e) { console.error('syncTaskInsert error:', e); }
+  } catch(e) { showToast('保存失败: ' + e.message); }
 }
 
 async function syncTaskUpdate(id, fields) {
   if (!session) return;
-  try { await sb.from('tasks').update(fields).eq('id', id); } catch(e) { console.error('syncTaskUpdate error:', e); }
+  try { var r = await sb.from('tasks').update(fields).eq('id', id); if (r.error) showToast('更新失败: ' + r.error.message); } catch(e) { showToast('更新失败: ' + e.message); }
 }
 
 async function syncTaskDelete(id) {
   if (!session) return;
-  try { await sb.from('tasks').delete().eq('id', id); } catch(e) { console.error('syncTaskDelete error:', e); }
+  try {
+    var r = await sb.from('tasks').delete().eq('id', id);
+    if (r.error) { showToast('删除失败: ' + r.error.message); return; }
+    if (!r.data || (Array.isArray(r.data) && r.data.length === 0)) {
+      showToast('删除失败：Supabase中未找到该记录，可能id不匹配，请刷新后重试');
+    }
+  } catch(e) { showToast('删除失败: ' + e.message); }
 }
 
 async function syncTagInsert(taskId, tag) {
@@ -678,7 +741,8 @@ async function syncTagInsert(taskId, tag) {
       task_id: taskId, type: tag.type, value: tag.value
     }).select().single();
     if (result.data) tag.id = result.data.id;
-  } catch(e) { console.error('syncTagInsert error:', e); }
+    else if (result.error) showToast('标签保存失败: ' + result.error.message);
+  } catch(e) { showToast('标签保存失败: ' + e.message); }
 }
 
 async function syncUpdateInsert(taskId, update) {
@@ -688,12 +752,13 @@ async function syncUpdateInsert(taskId, update) {
       task_id: taskId, user_id: session.user.id, content: update.content, date: update.date
     }).select().single();
     if (result.data) update.id = result.data.id;
-  } catch(e) { console.error('syncUpdateInsert error:', e); }
+    else if (result.error) showToast('回复保存失败: ' + result.error.message);
+  } catch(e) { showToast('回复保存失败: ' + e.message); }
 }
 
 async function syncUpdateDelete(updateId) {
   if (!session) return;
-  try { await sb.from('task_updates').delete().eq('id', updateId); } catch(e) { console.error('syncUpdateDelete error:', e); }
+  try { var r = await sb.from('task_updates').delete().eq('id', updateId); if (r.error) showToast('删除回复失败: ' + r.error.message); } catch(e) { showToast('删除回复失败: ' + e.message); }
 }
 
 function autoDetectTags(content) {
@@ -868,7 +933,7 @@ async function addItem() {
     is_top: false, is_completed: false, tags: tags, updates: [], _expanded: false
   };
   data.tasks.push(task);
-  try { await syncTaskInsert(task, tags); } catch(e) { console.error('sync error', e); }
+  try { await syncTaskInsert(task, tags); showToast('添加成功', 'success'); } catch(e) { console.error('sync error', e); }
   input.value = '';
   selectedCountry = '';
   selectedProduct = '';
@@ -1115,7 +1180,7 @@ document.getElementById('add-country-btn').addEventListener('click', async funct
   var v = input.value.trim();
   if (v && data.config.countries.indexOf(v) === -1) {
     data.config.countries.push(v);
-    try { await saveConfig(); } catch(e) { console.error(e); }
+    try { await saveConfig(); showToast('设置已保存', 'success'); } catch(e) { console.error(e); }
     renderSettings();
     render();
     input.value = '';
@@ -1126,7 +1191,7 @@ document.getElementById('add-product-btn').addEventListener('click', async funct
   var v = input.value.trim();
   if (v && data.config.products.indexOf(v) === -1) {
     data.config.products.push(v);
-    try { await saveConfig(); } catch(e) { console.error(e); }
+    try { await saveConfig(); showToast('设置已保存', 'success'); } catch(e) { console.error(e); }
     renderSettings();
     render();
     input.value = '';
@@ -1141,7 +1206,7 @@ document.getElementById('country-list').addEventListener('click', async function
     for (var i = 0; i < data.tasks.length; i++) {
       data.tasks[i].tags = data.tasks[i].tags.filter(function(tg) { return !(tg.type === 'country' && tg.value === val); });
     }
-    try { await saveConfig(); } catch(e) { console.error(e); }
+    try { await saveConfig(); showToast('已删除', 'success'); } catch(e) { console.error(e); }
     renderSettings();
     render();
   }
